@@ -482,7 +482,7 @@ class NeoClient:
         filled = int(_num(o.get("fldQty")))
         reason = o.get("rejRsn")
         exch, sym = key.split(":", 1)
-        return {"order_id": o.get("nOrdNo"), "exchange_order_id": o.get("exOrdId"),
+        return {"key": key, "order_id": o.get("nOrdNo"), "exchange_order_id": o.get("exOrdId"),
                 "variety": "amo" if str(o.get("ordGenTp", "")).upper() == "AMO" else "regular",
                 "status": STATUS_MAP.get(status, status.upper()), "exchange": exch, "tradingsymbol": sym,
                 "instrument_token": _token_of(seg, o.get("tok")),
@@ -504,7 +504,13 @@ class NeoClient:
         return out
 
     def orders(self):
-        return [{k: v for k, v in o.items() if k != "_raw"} for o in self._orders_raw()]
+        out = [{k: v for k, v in o.items() if k != "_raw"} for o in self._orders_raw()]
+        prices = self._ltps([h["key"] for h in out])
+        for h in out:
+            ltp = prices.get(h.pop("key"))
+            avg_price = h["average_price"]
+            h.update(last_price=ltp, pnl=round((ltp - h["average_price"]) * h["quantity"], 2))
+        return out
 
     def trades(self):
         out = []
